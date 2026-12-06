@@ -1,0 +1,1124 @@
+{
+  "scenario": "normal",
+  "strategy": "pointwise",
+  "stop_reason": "drained",
+  "stop_reason_label": "级联排空（无更多变更，到达不动点）",
+  "stop_detail": "触发队列排空，所有级联分支结束",
+  "cycle": null,
+  "events": [
+    {
+      "seq": 1,
+      "kind": "RUN_START",
+      "message": "逐次执行开始：3 条种子写入按顺序逐条执行；每条写入立即应用到事务视图，其派生变更进入 FIFO 队列并排空后才执行下一条种子",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {
+        "seed_count": 3,
+        "cycle_policy": "break"
+      }
+    },
+    {
+      "seq": 2,
+      "kind": "SEED_APPLY",
+      "message": "种子 #1 应用：UPDATE employee[e1] salary: 60000->72000（step#1，用户直写立即对本连接可见）；意图：批量调薪①：Alice(e1) salary 60000→72000（+12000）",
+      "strategy": "pointwise",
+      "round": 0,
+      "hop": 0,
+      "rule_id": null,
+      "position": "employee[e1]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 1,
+        "record_seq": 1
+      }
+    },
+    {
+      "seq": 3,
+      "kind": "QUEUE_DEQUEUE",
+      "message": "出队 employee[e1]（update，变更列 [salary]，因果跳数 h0）；队列剩余 0，开始匹配触发器",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 0,
+      "rule_id": null,
+      "position": "employee[e1]",
+      "queue_len": 0,
+      "data": {
+        "step_idx": 1
+      }
+    },
+    {
+      "seq": 4,
+      "kind": "RULE_FIRE",
+      "message": "触发器 trg_payroll《员工调薪/调动 → 重算部门工资总额》命中 employee[e1]：按变更后（删除用前像）的 dept_id 汇总该部门全部员工 salary，回写 department.payroll",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 0,
+      "rule_id": "trg_payroll",
+      "position": "employee[e1]",
+      "queue_len": null,
+      "data": {
+        "refs": [
+          "employee.dept_id->department.id"
+        ],
+        "changed_columns": [
+          "salary"
+        ]
+      }
+    },
+    {
+      "seq": 5,
+      "kind": "INTENT_COLLECT",
+      "message": "规则 trg_payroll 产出 1 个写入意图，将逐条立即应用并入队",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 0,
+      "rule_id": "trg_payroll",
+      "position": "employee[e1]",
+      "queue_len": null,
+      "data": {
+        "intents": [
+          {
+            "table": "department",
+            "pk": "d1",
+            "note": "重算部门 d1 工资总额 = 下属员工 salary 之和 = 112000"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 6,
+      "kind": "WRITE_APPLY",
+      "message": "连带写入应用（step#2）：UPDATE department[d1] payroll: 100000->112000；来源 trg_payroll <- step#1；重算部门 d1 工资总额 = 下属员工 salary 之和 = 112000",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": "trg_payroll",
+      "position": "department[d1]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 2,
+        "record_seq": 2,
+        "rule_id": "trg_payroll",
+        "cause_step": 1
+      }
+    },
+    {
+      "seq": 7,
+      "kind": "QUEUE_ENQUEUE",
+      "message": "变更 department[d1] 已进入触发队列（FIFO 队尾），等待匹配其下游触发器——继续",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": "trg_payroll",
+      "position": "department[d1]",
+      "queue_len": 1,
+      "data": {
+        "step_idx": 2
+      }
+    },
+    {
+      "seq": 8,
+      "kind": "QUEUE_DEQUEUE",
+      "message": "出队 department[d1]（update，变更列 [payroll]，因果跳数 h1）；队列剩余 0，开始匹配触发器",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": null,
+      "position": "department[d1]",
+      "queue_len": 0,
+      "data": {
+        "step_idx": 2
+      }
+    },
+    {
+      "seq": 9,
+      "kind": "RULE_FIRE",
+      "message": "触发器 trg_alloc《部门工资变化 → 按份额重算全部项目分配（扇出）》命中 department[d1]：对该部门下每个 project 计算 allocation=(budget-payroll)*share_pct/100，一次命中产出多行",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": "trg_alloc",
+      "position": "department[d1]",
+      "queue_len": null,
+      "data": {
+        "refs": [
+          "project.dept_id->department.id"
+        ],
+        "changed_columns": [
+          "payroll"
+        ]
+      }
+    },
+    {
+      "seq": 10,
+      "kind": "INTENT_COLLECT",
+      "message": "规则 trg_alloc 产出 2 个写入意图，将逐条立即应用并入队",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": "trg_alloc",
+      "position": "department[d1]",
+      "queue_len": null,
+      "data": {
+        "intents": [
+          {
+            "table": "project",
+            "pk": "p1",
+            "note": "项目 p1 分配 = (预算 200000 - 工资 112000) × 60% = 52800"
+          },
+          {
+            "table": "project",
+            "pk": "p2",
+            "note": "项目 p2 分配 = (预算 200000 - 工资 112000) × 40% = 35200"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 11,
+      "kind": "WRITE_APPLY",
+      "message": "连带写入应用（step#3）：UPDATE project[p1] allocation: 60000->52800；来源 trg_alloc <- step#2；项目 p1 分配 = (预算 200000 - 工资 112000) × 60% = 52800",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": "trg_alloc",
+      "position": "project[p1]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 3,
+        "record_seq": 3,
+        "rule_id": "trg_alloc",
+        "cause_step": 2
+      }
+    },
+    {
+      "seq": 12,
+      "kind": "QUEUE_ENQUEUE",
+      "message": "变更 project[p1] 已进入触发队列（FIFO 队尾），等待匹配其下游触发器——继续",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": "trg_alloc",
+      "position": "project[p1]",
+      "queue_len": 1,
+      "data": {
+        "step_idx": 3
+      }
+    },
+    {
+      "seq": 13,
+      "kind": "WRITE_APPLY",
+      "message": "连带写入应用（step#4）：UPDATE project[p2] allocation: 40000->35200；来源 trg_alloc <- step#2；项目 p2 分配 = (预算 200000 - 工资 112000) × 40% = 35200",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": "trg_alloc",
+      "position": "project[p2]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 4,
+        "record_seq": 4,
+        "rule_id": "trg_alloc",
+        "cause_step": 2
+      }
+    },
+    {
+      "seq": 14,
+      "kind": "QUEUE_ENQUEUE",
+      "message": "变更 project[p2] 已进入触发队列（FIFO 队尾），等待匹配其下游触发器——继续",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": "trg_alloc",
+      "position": "project[p2]",
+      "queue_len": 2,
+      "data": {
+        "step_idx": 4
+      }
+    },
+    {
+      "seq": 15,
+      "kind": "QUEUE_DEQUEUE",
+      "message": "出队 project[p1]（update，变更列 [allocation]，因果跳数 h2）；队列剩余 1，开始匹配触发器",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": null,
+      "position": "project[p1]",
+      "queue_len": 1,
+      "data": {
+        "step_idx": 3
+      }
+    },
+    {
+      "seq": 16,
+      "kind": "RULE_SKIP",
+      "message": "project[p1] 没有任何触发器匹配（表/事件/监听列均不命中），该分支自然结束；继续处理队列中的其余事件",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": null,
+      "position": "project[p1]",
+      "queue_len": 1,
+      "data": {}
+    },
+    {
+      "seq": 17,
+      "kind": "QUEUE_DEQUEUE",
+      "message": "出队 project[p2]（update，变更列 [allocation]，因果跳数 h2）；队列剩余 0，开始匹配触发器",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": null,
+      "position": "project[p2]",
+      "queue_len": 0,
+      "data": {
+        "step_idx": 4
+      }
+    },
+    {
+      "seq": 18,
+      "kind": "RULE_SKIP",
+      "message": "project[p2] 没有任何触发器匹配（表/事件/监听列均不命中），该分支自然结束；继续处理队列中的其余事件",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": null,
+      "position": "project[p2]",
+      "queue_len": 0,
+      "data": {}
+    },
+    {
+      "seq": 19,
+      "kind": "SEED_APPLY",
+      "message": "种子 #2 应用：UPDATE employee[e2] salary: 40000->44000（step#5，用户直写立即对本连接可见）；意图：批量调薪②：Bob(e2) salary 40000→44000（+4000）",
+      "strategy": "pointwise",
+      "round": 0,
+      "hop": 0,
+      "rule_id": null,
+      "position": "employee[e2]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 5,
+        "record_seq": 5
+      }
+    },
+    {
+      "seq": 20,
+      "kind": "QUEUE_DEQUEUE",
+      "message": "出队 employee[e2]（update，变更列 [salary]，因果跳数 h0）；队列剩余 0，开始匹配触发器",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 0,
+      "rule_id": null,
+      "position": "employee[e2]",
+      "queue_len": 0,
+      "data": {
+        "step_idx": 5
+      }
+    },
+    {
+      "seq": 21,
+      "kind": "RULE_FIRE",
+      "message": "触发器 trg_payroll《员工调薪/调动 → 重算部门工资总额》命中 employee[e2]：按变更后（删除用前像）的 dept_id 汇总该部门全部员工 salary，回写 department.payroll",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 0,
+      "rule_id": "trg_payroll",
+      "position": "employee[e2]",
+      "queue_len": null,
+      "data": {
+        "refs": [
+          "employee.dept_id->department.id"
+        ],
+        "changed_columns": [
+          "salary"
+        ]
+      }
+    },
+    {
+      "seq": 22,
+      "kind": "INTENT_COLLECT",
+      "message": "规则 trg_payroll 产出 1 个写入意图，将逐条立即应用并入队",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 0,
+      "rule_id": "trg_payroll",
+      "position": "employee[e2]",
+      "queue_len": null,
+      "data": {
+        "intents": [
+          {
+            "table": "department",
+            "pk": "d1",
+            "note": "重算部门 d1 工资总额 = 下属员工 salary 之和 = 116000"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 23,
+      "kind": "WRITE_APPLY",
+      "message": "连带写入应用（step#6）：UPDATE department[d1] payroll: 112000->116000；来源 trg_payroll <- step#5；重算部门 d1 工资总额 = 下属员工 salary 之和 = 116000",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": "trg_payroll",
+      "position": "department[d1]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 6,
+        "record_seq": 6,
+        "rule_id": "trg_payroll",
+        "cause_step": 5
+      }
+    },
+    {
+      "seq": 24,
+      "kind": "QUEUE_ENQUEUE",
+      "message": "变更 department[d1] 已进入触发队列（FIFO 队尾），等待匹配其下游触发器——继续",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": "trg_payroll",
+      "position": "department[d1]",
+      "queue_len": 1,
+      "data": {
+        "step_idx": 6
+      }
+    },
+    {
+      "seq": 25,
+      "kind": "QUEUE_DEQUEUE",
+      "message": "出队 department[d1]（update，变更列 [payroll]，因果跳数 h1）；队列剩余 0，开始匹配触发器",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": null,
+      "position": "department[d1]",
+      "queue_len": 0,
+      "data": {
+        "step_idx": 6
+      }
+    },
+    {
+      "seq": 26,
+      "kind": "RULE_FIRE",
+      "message": "触发器 trg_alloc《部门工资变化 → 按份额重算全部项目分配（扇出）》命中 department[d1]：对该部门下每个 project 计算 allocation=(budget-payroll)*share_pct/100，一次命中产出多行",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": "trg_alloc",
+      "position": "department[d1]",
+      "queue_len": null,
+      "data": {
+        "refs": [
+          "project.dept_id->department.id"
+        ],
+        "changed_columns": [
+          "payroll"
+        ]
+      }
+    },
+    {
+      "seq": 27,
+      "kind": "INTENT_COLLECT",
+      "message": "规则 trg_alloc 产出 2 个写入意图，将逐条立即应用并入队",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": "trg_alloc",
+      "position": "department[d1]",
+      "queue_len": null,
+      "data": {
+        "intents": [
+          {
+            "table": "project",
+            "pk": "p1",
+            "note": "项目 p1 分配 = (预算 200000 - 工资 116000) × 60% = 50400"
+          },
+          {
+            "table": "project",
+            "pk": "p2",
+            "note": "项目 p2 分配 = (预算 200000 - 工资 116000) × 40% = 33600"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 28,
+      "kind": "WRITE_APPLY",
+      "message": "连带写入应用（step#7）：UPDATE project[p1] allocation: 52800->50400；来源 trg_alloc <- step#6；项目 p1 分配 = (预算 200000 - 工资 116000) × 60% = 50400",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": "trg_alloc",
+      "position": "project[p1]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 7,
+        "record_seq": 7,
+        "rule_id": "trg_alloc",
+        "cause_step": 6
+      }
+    },
+    {
+      "seq": 29,
+      "kind": "QUEUE_ENQUEUE",
+      "message": "变更 project[p1] 已进入触发队列（FIFO 队尾），等待匹配其下游触发器——继续",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": "trg_alloc",
+      "position": "project[p1]",
+      "queue_len": 1,
+      "data": {
+        "step_idx": 7
+      }
+    },
+    {
+      "seq": 30,
+      "kind": "WRITE_APPLY",
+      "message": "连带写入应用（step#8）：UPDATE project[p2] allocation: 35200->33600；来源 trg_alloc <- step#6；项目 p2 分配 = (预算 200000 - 工资 116000) × 40% = 33600",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": "trg_alloc",
+      "position": "project[p2]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 8,
+        "record_seq": 8,
+        "rule_id": "trg_alloc",
+        "cause_step": 6
+      }
+    },
+    {
+      "seq": 31,
+      "kind": "QUEUE_ENQUEUE",
+      "message": "变更 project[p2] 已进入触发队列（FIFO 队尾），等待匹配其下游触发器——继续",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": "trg_alloc",
+      "position": "project[p2]",
+      "queue_len": 2,
+      "data": {
+        "step_idx": 8
+      }
+    },
+    {
+      "seq": 32,
+      "kind": "QUEUE_DEQUEUE",
+      "message": "出队 project[p1]（update，变更列 [allocation]，因果跳数 h2）；队列剩余 1，开始匹配触发器",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": null,
+      "position": "project[p1]",
+      "queue_len": 1,
+      "data": {
+        "step_idx": 7
+      }
+    },
+    {
+      "seq": 33,
+      "kind": "RULE_SKIP",
+      "message": "project[p1] 没有任何触发器匹配（表/事件/监听列均不命中），该分支自然结束；继续处理队列中的其余事件",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": null,
+      "position": "project[p1]",
+      "queue_len": 1,
+      "data": {}
+    },
+    {
+      "seq": 34,
+      "kind": "QUEUE_DEQUEUE",
+      "message": "出队 project[p2]（update，变更列 [allocation]，因果跳数 h2）；队列剩余 0，开始匹配触发器",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": null,
+      "position": "project[p2]",
+      "queue_len": 0,
+      "data": {
+        "step_idx": 8
+      }
+    },
+    {
+      "seq": 35,
+      "kind": "RULE_SKIP",
+      "message": "project[p2] 没有任何触发器匹配（表/事件/监听列均不命中），该分支自然结束；继续处理队列中的其余事件",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": null,
+      "position": "project[p2]",
+      "queue_len": 0,
+      "data": {}
+    },
+    {
+      "seq": 36,
+      "kind": "SEED_APPLY",
+      "message": "种子 #3 应用：UPDATE assignment[a1] hours: 100->120（step#9，用户直写立即对本连接可见）；意图：工时调整：assignment[a1].hours 100→120（触发成本中间行链路）",
+      "strategy": "pointwise",
+      "round": 0,
+      "hop": 0,
+      "rule_id": null,
+      "position": "assignment[a1]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 9,
+        "record_seq": 9
+      }
+    },
+    {
+      "seq": 37,
+      "kind": "QUEUE_DEQUEUE",
+      "message": "出队 assignment[a1]（update，变更列 [hours]，因果跳数 h0）；队列剩余 0，开始匹配触发器",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 0,
+      "rule_id": null,
+      "position": "assignment[a1]",
+      "queue_len": 0,
+      "data": {
+        "step_idx": 9
+      }
+    },
+    {
+      "seq": 38,
+      "kind": "RULE_FIRE",
+      "message": "触发器 trg_cost_line《工时变化 → 写计算中间行 calc_line》命中 assignment[a1]：用 assignment.hours × employee.rate 生成/更新 calc_line 中间计算行",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 0,
+      "rule_id": "trg_cost_line",
+      "position": "assignment[a1]",
+      "queue_len": null,
+      "data": {
+        "refs": [
+          "assignment.employee_id->employee.id",
+          "assignment.project_id->project.id"
+        ],
+        "changed_columns": [
+          "hours"
+        ]
+      }
+    },
+    {
+      "seq": 39,
+      "kind": "INTENT_COLLECT",
+      "message": "规则 trg_cost_line 产出 1 个写入意图，将逐条立即应用并入队",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 0,
+      "rule_id": "trg_cost_line",
+      "position": "assignment[a1]",
+      "queue_len": null,
+      "data": {
+        "intents": [
+          {
+            "table": "calc_line",
+            "pk": "cl-a1",
+            "note": "计算中间行：工时 120 × 时薪 28 = 3360"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 40,
+      "kind": "WRITE_APPLY",
+      "message": "连带写入应用（step#10）：UPDATE calc_line[cl-a1] amount: 2800->3360；来源 trg_cost_line <- step#9；计算中间行：工时 120 × 时薪 28 = 3360",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": "trg_cost_line",
+      "position": "calc_line[cl-a1]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 10,
+        "record_seq": 10,
+        "rule_id": "trg_cost_line",
+        "cause_step": 9
+      }
+    },
+    {
+      "seq": 41,
+      "kind": "QUEUE_ENQUEUE",
+      "message": "变更 calc_line[cl-a1] 已进入触发队列（FIFO 队尾），等待匹配其下游触发器——继续",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": "trg_cost_line",
+      "position": "calc_line[cl-a1]",
+      "queue_len": 1,
+      "data": {
+        "step_idx": 10
+      }
+    },
+    {
+      "seq": 42,
+      "kind": "QUEUE_DEQUEUE",
+      "message": "出队 calc_line[cl-a1]（update，变更列 [amount]，因果跳数 h1）；队列剩余 0，开始匹配触发器",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": null,
+      "position": "calc_line[cl-a1]",
+      "queue_len": 0,
+      "data": {
+        "step_idx": 10
+      }
+    },
+    {
+      "seq": 43,
+      "kind": "RULE_FIRE",
+      "message": "触发器 trg_project_spent《计算中间行变化 → 汇总回写项目已耗成本》命中 calc_line[cl-a1]：按 project_id 汇总 calc_line.amount，回写 project.spent",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": "trg_project_spent",
+      "position": "calc_line[cl-a1]",
+      "queue_len": null,
+      "data": {
+        "refs": [
+          "calc_line.project_id->project.id"
+        ],
+        "changed_columns": [
+          "amount"
+        ]
+      }
+    },
+    {
+      "seq": 44,
+      "kind": "INTENT_COLLECT",
+      "message": "规则 trg_project_spent 产出 1 个写入意图，将逐条立即应用并入队",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": "trg_project_spent",
+      "position": "calc_line[cl-a1]",
+      "queue_len": null,
+      "data": {
+        "intents": [
+          {
+            "table": "project",
+            "pk": "p1",
+            "note": "项目 p1 已耗成本 = 其 calc_line.amount 之和 = 4310"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 45,
+      "kind": "WRITE_APPLY",
+      "message": "连带写入应用（step#11）：UPDATE project[p1] spent: 3750->4310；来源 trg_project_spent <- step#10；项目 p1 已耗成本 = 其 calc_line.amount 之和 = 4310",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": "trg_project_spent",
+      "position": "project[p1]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 11,
+        "record_seq": 11,
+        "rule_id": "trg_project_spent",
+        "cause_step": 10
+      }
+    },
+    {
+      "seq": 46,
+      "kind": "QUEUE_ENQUEUE",
+      "message": "变更 project[p1] 已进入触发队列（FIFO 队尾），等待匹配其下游触发器——继续",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": "trg_project_spent",
+      "position": "project[p1]",
+      "queue_len": 1,
+      "data": {
+        "step_idx": 11
+      }
+    },
+    {
+      "seq": 47,
+      "kind": "QUEUE_DEQUEUE",
+      "message": "出队 project[p1]（update，变更列 [spent]，因果跳数 h2）；队列剩余 0，开始匹配触发器",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": null,
+      "position": "project[p1]",
+      "queue_len": 0,
+      "data": {
+        "step_idx": 11
+      }
+    },
+    {
+      "seq": 48,
+      "kind": "RULE_SKIP",
+      "message": "project[p1] 没有任何触发器匹配（表/事件/监听列均不命中），该分支自然结束；继续处理队列中的其余事件",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": null,
+      "position": "project[p1]",
+      "queue_len": 0,
+      "data": {}
+    },
+    {
+      "seq": 49,
+      "kind": "STOP_DRAINED",
+      "message": "全部种子的 FIFO 触发队列均已排空：没有新的变更入队，逐次执行到达不动点，正常停止",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {}
+    }
+  ],
+  "steps": [
+    {
+      "idx": 1,
+      "trace_seq": 2,
+      "round": 0,
+      "hop": 0,
+      "origin_kind": "user",
+      "rule_id": null,
+      "cause_idx": null,
+      "table": "employee",
+      "pk": "e1",
+      "position": "employee[e1]",
+      "changed_columns": [
+        "salary"
+      ],
+      "before": {
+        "id": "e1",
+        "name": "Alice Chen",
+        "dept_id": "d1",
+        "salary": 60000,
+        "rate": 28
+      },
+      "after": {
+        "id": "e1",
+        "name": "Alice Chen",
+        "dept_id": "d1",
+        "salary": 72000,
+        "rate": 28
+      },
+      "note": "批量调薪①：Alice(e1) salary 60000→72000（+12000）"
+    },
+    {
+      "idx": 2,
+      "trace_seq": 6,
+      "round": null,
+      "hop": 1,
+      "origin_kind": "trigger",
+      "rule_id": "trg_payroll",
+      "cause_idx": 1,
+      "table": "department",
+      "pk": "d1",
+      "position": "department[d1]",
+      "changed_columns": [
+        "payroll"
+      ],
+      "before": {
+        "id": "d1",
+        "name": "Engineering",
+        "budget": 200000,
+        "payroll": 100000
+      },
+      "after": {
+        "id": "d1",
+        "name": "Engineering",
+        "budget": 200000,
+        "payroll": 112000
+      },
+      "note": "重算部门 d1 工资总额 = 下属员工 salary 之和 = 112000"
+    },
+    {
+      "idx": 3,
+      "trace_seq": 11,
+      "round": null,
+      "hop": 2,
+      "origin_kind": "trigger",
+      "rule_id": "trg_alloc",
+      "cause_idx": 2,
+      "table": "project",
+      "pk": "p1",
+      "position": "project[p1]",
+      "changed_columns": [
+        "allocation"
+      ],
+      "before": {
+        "id": "p1",
+        "name": "Platform",
+        "dept_id": "d1",
+        "share_pct": 60,
+        "allocation": 60000,
+        "spent": 3750
+      },
+      "after": {
+        "id": "p1",
+        "name": "Platform",
+        "dept_id": "d1",
+        "share_pct": 60,
+        "allocation": 52800,
+        "spent": 3750
+      },
+      "note": "项目 p1 分配 = (预算 200000 - 工资 112000) × 60% = 52800"
+    },
+    {
+      "idx": 4,
+      "trace_seq": 13,
+      "round": null,
+      "hop": 2,
+      "origin_kind": "trigger",
+      "rule_id": "trg_alloc",
+      "cause_idx": 2,
+      "table": "project",
+      "pk": "p2",
+      "position": "project[p2]",
+      "changed_columns": [
+        "allocation"
+      ],
+      "before": {
+        "id": "p2",
+        "name": "Tools",
+        "dept_id": "d1",
+        "share_pct": 40,
+        "allocation": 40000,
+        "spent": 1520
+      },
+      "after": {
+        "id": "p2",
+        "name": "Tools",
+        "dept_id": "d1",
+        "share_pct": 40,
+        "allocation": 35200,
+        "spent": 1520
+      },
+      "note": "项目 p2 分配 = (预算 200000 - 工资 112000) × 40% = 35200"
+    },
+    {
+      "idx": 5,
+      "trace_seq": 19,
+      "round": 0,
+      "hop": 0,
+      "origin_kind": "user",
+      "rule_id": null,
+      "cause_idx": null,
+      "table": "employee",
+      "pk": "e2",
+      "position": "employee[e2]",
+      "changed_columns": [
+        "salary"
+      ],
+      "before": {
+        "id": "e2",
+        "name": "Bob Li",
+        "dept_id": "d1",
+        "salary": 40000,
+        "rate": 19
+      },
+      "after": {
+        "id": "e2",
+        "name": "Bob Li",
+        "dept_id": "d1",
+        "salary": 44000,
+        "rate": 19
+      },
+      "note": "批量调薪②：Bob(e2) salary 40000→44000（+4000）"
+    },
+    {
+      "idx": 6,
+      "trace_seq": 23,
+      "round": null,
+      "hop": 1,
+      "origin_kind": "trigger",
+      "rule_id": "trg_payroll",
+      "cause_idx": 5,
+      "table": "department",
+      "pk": "d1",
+      "position": "department[d1]",
+      "changed_columns": [
+        "payroll"
+      ],
+      "before": {
+        "id": "d1",
+        "name": "Engineering",
+        "budget": 200000,
+        "payroll": 112000
+      },
+      "after": {
+        "id": "d1",
+        "name": "Engineering",
+        "budget": 200000,
+        "payroll": 116000
+      },
+      "note": "重算部门 d1 工资总额 = 下属员工 salary 之和 = 116000"
+    },
+    {
+      "idx": 7,
+      "trace_seq": 28,
+      "round": null,
+      "hop": 2,
+      "origin_kind": "trigger",
+      "rule_id": "trg_alloc",
+      "cause_idx": 6,
+      "table": "project",
+      "pk": "p1",
+      "position": "project[p1]",
+      "changed_columns": [
+        "allocation"
+      ],
+      "before": {
+        "id": "p1",
+        "name": "Platform",
+        "dept_id": "d1",
+        "share_pct": 60,
+        "allocation": 52800,
+        "spent": 3750
+      },
+      "after": {
+        "id": "p1",
+        "name": "Platform",
+        "dept_id": "d1",
+        "share_pct": 60,
+        "allocation": 50400,
+        "spent": 3750
+      },
+      "note": "项目 p1 分配 = (预算 200000 - 工资 116000) × 60% = 50400"
+    },
+    {
+      "idx": 8,
+      "trace_seq": 30,
+      "round": null,
+      "hop": 2,
+      "origin_kind": "trigger",
+      "rule_id": "trg_alloc",
+      "cause_idx": 6,
+      "table": "project",
+      "pk": "p2",
+      "position": "project[p2]",
+      "changed_columns": [
+        "allocation"
+      ],
+      "before": {
+        "id": "p2",
+        "name": "Tools",
+        "dept_id": "d1",
+        "share_pct": 40,
+        "allocation": 35200,
+        "spent": 1520
+      },
+      "after": {
+        "id": "p2",
+        "name": "Tools",
+        "dept_id": "d1",
+        "share_pct": 40,
+        "allocation": 33600,
+        "spent": 1520
+      },
+      "note": "项目 p2 分配 = (预算 200000 - 工资 116000) × 40% = 33600"
+    },
+    {
+      "idx": 9,
+      "trace_seq": 36,
+      "round": 0,
+      "hop": 0,
+      "origin_kind": "user",
+      "rule_id": null,
+      "cause_idx": null,
+      "table": "assignment",
+      "pk": "a1",
+      "position": "assignment[a1]",
+      "changed_columns": [
+        "hours"
+      ],
+      "before": {
+        "id": "a1",
+        "project_id": "p1",
+        "employee_id": "e1",
+        "hours": 100
+      },
+      "after": {
+        "id": "a1",
+        "project_id": "p1",
+        "employee_id": "e1",
+        "hours": 120
+      },
+      "note": "工时调整：assignment[a1].hours 100→120（触发成本中间行链路）"
+    },
+    {
+      "idx": 10,
+      "trace_seq": 40,
+      "round": null,
+      "hop": 1,
+      "origin_kind": "trigger",
+      "rule_id": "trg_cost_line",
+      "cause_idx": 9,
+      "table": "calc_line",
+      "pk": "cl-a1",
+      "position": "calc_line[cl-a1]",
+      "changed_columns": [
+        "amount"
+      ],
+      "before": {
+        "id": "cl-a1",
+        "assignment_id": "a1",
+        "project_id": "p1",
+        "amount": 2800
+      },
+      "after": {
+        "id": "cl-a1",
+        "assignment_id": "a1",
+        "project_id": "p1",
+        "amount": 3360
+      },
+      "note": "计算中间行：工时 120 × 时薪 28 = 3360"
+    },
+    {
+      "idx": 11,
+      "trace_seq": 45,
+      "round": null,
+      "hop": 2,
+      "origin_kind": "trigger",
+      "rule_id": "trg_project_spent",
+      "cause_idx": 10,
+      "table": "project",
+      "pk": "p1",
+      "position": "project[p1]",
+      "changed_columns": [
+        "spent"
+      ],
+      "before": {
+        "id": "p1",
+        "name": "Platform",
+        "dept_id": "d1",
+        "share_pct": 60,
+        "allocation": 50400,
+        "spent": 3750
+      },
+      "after": {
+        "id": "p1",
+        "name": "Platform",
+        "dept_id": "d1",
+        "share_pct": 60,
+        "allocation": 50400,
+        "spent": 4310
+      },
+      "note": "项目 p1 已耗成本 = 其 calc_line.amount 之和 = 4310"
+    }
+  ],
+  "rounds": []
+}

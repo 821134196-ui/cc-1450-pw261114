@@ -1,0 +1,249 @@
+{
+  "runs": {
+    "normal_pointwise": {
+      "strategy": "pointwise",
+      "stop_reason": "drained",
+      "stop_detail": "触发队列排空，所有级联分支结束",
+      "step_count": 11,
+      "rounds": [],
+      "positions_sequence": [
+        "employee[e1]",
+        "department[d1]",
+        "project[p1]",
+        "project[p2]",
+        "employee[e2]",
+        "department[d1]",
+        "project[p1]",
+        "project[p2]",
+        "assignment[a1]",
+        "calc_line[cl-a1]",
+        "project[p1]"
+      ],
+      "report": "reports/normal_pointwise.md",
+      "trace_json": "traces/normal_pointwise.json",
+      "txn_log": "logs/txn_log_normal_pointwise.jsonl"
+    },
+    "normal_rounds": {
+      "strategy": "rounds",
+      "stop_reason": "drained",
+      "stop_detail": "第 2 轮之后无新变更集合，级联排空",
+      "step_count": 7,
+      "rounds": [
+        {
+          "round": 0,
+          "kind": "seed",
+          "positions": [
+            "employee[e1]",
+            "employee[e2]",
+            "assignment[a1]"
+          ],
+          "step_idxs": [
+            1,
+            2,
+            3
+          ],
+          "notes": [
+            "用户直接修改的初始变更集合"
+          ]
+        },
+        {
+          "round": 1,
+          "kind": "cascade",
+          "positions": [
+            "department[d1]",
+            "calc_line[cl-a1]"
+          ],
+          "step_idxs": [
+            4,
+            5
+          ],
+          "notes": [
+            "重算部门 d1 工资总额 = 下属员工 salary 之和 = 116000；重算部门 d1 工资总额 = 下属员工 salary 之和 = 116000",
+            "计算中间行：工时 120 × 时薪 28 = 3360"
+          ]
+        },
+        {
+          "round": 2,
+          "kind": "cascade",
+          "positions": [
+            "project[p1]",
+            "project[p2]"
+          ],
+          "step_idxs": [
+            6,
+            7
+          ],
+          "notes": [
+            "项目 p1 分配 = (预算 200000 - 工资 116000) × 60% = 50400；项目 p1 已耗成本 = 其 calc_line.amount 之和 = 4310",
+            "项目 p2 分配 = (预算 200000 - 工资 116000) × 40% = 33600"
+          ]
+        }
+      ],
+      "positions_sequence": [
+        "employee[e1]",
+        "employee[e2]",
+        "assignment[a1]",
+        "department[d1]",
+        "calc_line[cl-a1]",
+        "project[p1]",
+        "project[p2]"
+      ],
+      "report": "reports/normal_rounds.md",
+      "trace_json": "traces/normal_rounds.json",
+      "txn_log": "logs/txn_log_normal_rounds.jsonl"
+    },
+    "cycle_pointwise": {
+      "strategy": "pointwise",
+      "stop_reason": "cycle_break",
+      "stop_detail": "引用环 signal_a[a1] --[trg_a_to_b]--> signal_b[b1] --[trg_b_to_a]--> signal_a[a1] 在重复边处被 break 策略拦截，级联停止",
+      "step_count": 3,
+      "rounds": [],
+      "positions_sequence": [
+        "signal_a[a1]",
+        "signal_b[b1]",
+        "signal_a[a1]"
+      ],
+      "report": "reports/cycle_pointwise.md",
+      "trace_json": "traces/cycle_pointwise.json",
+      "txn_log": "logs/txn_log_cycle_pointwise.jsonl"
+    },
+    "cycle_rounds": {
+      "strategy": "rounds",
+      "stop_reason": "cycle_break",
+      "stop_detail": "引用环 signal_a[a1] --[trg_a_to_b]--> signal_b[b1] --[trg_b_to_a]--> signal_a[a1] 在重复边处被 break 策略拦截，级联停止",
+      "step_count": 3,
+      "rounds": [
+        {
+          "round": 0,
+          "kind": "seed",
+          "positions": [
+            "signal_a[a1]"
+          ],
+          "step_idxs": [
+            1
+          ],
+          "notes": [
+            "用户直接修改的初始变更集合"
+          ]
+        },
+        {
+          "round": 1,
+          "kind": "cascade",
+          "positions": [
+            "signal_b[b1]"
+          ],
+          "step_idxs": [
+            2
+          ],
+          "notes": [
+            "引用 signal_b.a_id→signal_a.id：B[b1].value = A[a1].value(10)+1 = 11"
+          ]
+        },
+        {
+          "round": 2,
+          "kind": "cascade",
+          "positions": [
+            "signal_a[a1]"
+          ],
+          "step_idxs": [
+            3
+          ],
+          "notes": [
+            "写回源表：A[a1].value = B[b1].value(11)+1 = 12（环的回程边）"
+          ]
+        }
+      ],
+      "positions_sequence": [
+        "signal_a[a1]",
+        "signal_b[b1]",
+        "signal_a[a1]"
+      ],
+      "report": "reports/cycle_rounds.md",
+      "trace_json": "traces/cycle_rounds.json",
+      "txn_log": "logs/txn_log_cycle_rounds.jsonl"
+    }
+  },
+  "savepoint": {
+    "probes": {
+      "reader_while_cascade_active": {
+        "department[d1].payroll": 100000,
+        "calc_line[cl-a1].amount": 2800,
+        "project[p1].allocation": 60000
+      },
+      "writer_after_savepoint_rollback": {
+        "department[d1].payroll": null
+      },
+      "reader_while_continue_active": {
+        "department[d2].budget": 80000,
+        "project[p3].allocation": 30000
+      },
+      "reader_after_commit": {
+        "department[d2].budget": 90000,
+        "project[p3].allocation": 40000,
+        "department[d1].payroll": 100000,
+        "calc_line[cl-a1].amount": 2800
+      },
+      "undone_records": [
+        {
+          "seq": 1,
+          "position": "employee[e1]",
+          "op": "update",
+          "origin": "user",
+          "change": "salary: 60000->72000"
+        },
+        {
+          "seq": 2,
+          "position": "employee[e2]",
+          "op": "update",
+          "origin": "user",
+          "change": "salary: 40000->44000"
+        },
+        {
+          "seq": 3,
+          "position": "assignment[a1]",
+          "op": "update",
+          "origin": "user",
+          "change": "hours: 100->120"
+        },
+        {
+          "seq": 4,
+          "position": "department[d1]",
+          "op": "update",
+          "origin": "trigger:trg_payroll<-step1",
+          "change": "payroll: 100000->116000"
+        },
+        {
+          "seq": 5,
+          "position": "calc_line[cl-a1]",
+          "op": "update",
+          "origin": "trigger:trg_cost_line<-step3",
+          "change": "amount: 2800->3360"
+        },
+        {
+          "seq": 6,
+          "position": "project[p1]",
+          "op": "update",
+          "origin": "trigger:trg_alloc<-step4",
+          "change": "allocation: 60000->50400, spent: 3750->4310"
+        },
+        {
+          "seq": 7,
+          "position": "project[p2]",
+          "op": "update",
+          "origin": "trigger:trg_alloc<-step4",
+          "change": "allocation: 40000->33600"
+        }
+      ]
+    },
+    "report": "savepoint_demo.md"
+  },
+  "isolation": {
+    "log": "logs/isolation_log.json",
+    "report": "isolation_demo.md",
+    "acts": [
+      "A_normal_cascade_then_statement_failure",
+      "B_cycle_abort",
+      "C_commit_visibility_control"
+    ]
+  }
+}

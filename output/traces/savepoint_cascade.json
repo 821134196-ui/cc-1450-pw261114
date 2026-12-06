@@ -1,0 +1,820 @@
+{
+  "scenario": "normal-savepoint-cascade",
+  "strategy": "rounds",
+  "stop_reason": "drained",
+  "stop_reason_label": "级联排空（无更多变更，到达不动点）",
+  "stop_detail": "第 2 轮之后无新变更集合，级联排空",
+  "cycle": null,
+  "events": [
+    {
+      "seq": 1,
+      "kind": "RUN_START",
+      "message": "分轮执行开始：3 条种子写入构成第 0 轮变更集合；每轮先整体应用集合，再统一求值触发器，收集并去重出下一轮集合",
+      "strategy": "rounds",
+      "round": null,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {
+        "seed_count": 3,
+        "cycle_policy": "break"
+      }
+    },
+    {
+      "seq": 2,
+      "kind": "ROUND_BEGIN",
+      "message": "第 0 轮（用户种子变更集合，3 个位置）：批次内写入先全部落库，触发器在整轮应用之后才求值，因此规则读到的是整批完成后的一致状态",
+      "strategy": "rounds",
+      "round": 0,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {
+        "seed_positions": [
+          "employee[e1]",
+          "employee[e2]",
+          "assignment[a1]"
+        ]
+      }
+    },
+    {
+      "seq": 3,
+      "kind": "SEED_APPLY",
+      "message": "第 0 轮应用种子（step#1）：UPDATE employee[e1] salary: 60000->72000；批量调薪①：Alice(e1) salary 60000→72000（+12000）",
+      "strategy": "rounds",
+      "round": 0,
+      "hop": 0,
+      "rule_id": null,
+      "position": "employee[e1]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 1
+      }
+    },
+    {
+      "seq": 4,
+      "kind": "SEED_APPLY",
+      "message": "第 0 轮应用种子（step#2）：UPDATE employee[e2] salary: 40000->44000；批量调薪②：Bob(e2) salary 40000→44000（+4000）",
+      "strategy": "rounds",
+      "round": 0,
+      "hop": 0,
+      "rule_id": null,
+      "position": "employee[e2]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 2
+      }
+    },
+    {
+      "seq": 5,
+      "kind": "SEED_APPLY",
+      "message": "第 0 轮应用种子（step#3）：UPDATE assignment[a1] hours: 100->120；工时调整：assignment[a1].hours 100→120（触发成本中间行链路）",
+      "strategy": "rounds",
+      "round": 0,
+      "hop": 0,
+      "rule_id": null,
+      "position": "assignment[a1]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 3
+      }
+    },
+    {
+      "seq": 6,
+      "kind": "ROUND_APPLY",
+      "message": "第 0 轮变更集合应用完毕：['employee[e1]', 'employee[e2]', 'assignment[a1]']",
+      "strategy": "rounds",
+      "round": 0,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {
+        "positions": [
+          "employee[e1]",
+          "employee[e2]",
+          "assignment[a1]"
+        ],
+        "step_idxs": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "seq": 7,
+      "kind": "ROUND_EVAL",
+      "message": "求值第 0 轮的 3 个变更，按注册顺序匹配触发器并收集下一轮意图",
+      "strategy": "rounds",
+      "round": 0,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {
+        "changes": [
+          "employee[e1]",
+          "employee[e2]",
+          "assignment[a1]"
+        ]
+      }
+    },
+    {
+      "seq": 8,
+      "kind": "RULE_FIRE",
+      "message": "第 0 轮：触发器 trg_payroll《员工调薪/调动 → 重算部门工资总额》命中 employee[e1]：按变更后（删除用前像）的 dept_id 汇总该部门全部员工 salary，回写 department.payroll",
+      "strategy": "rounds",
+      "round": 0,
+      "hop": 0,
+      "rule_id": "trg_payroll",
+      "position": "employee[e1]",
+      "queue_len": null,
+      "data": {
+        "refs": [
+          "employee.dept_id->department.id"
+        ]
+      }
+    },
+    {
+      "seq": 9,
+      "kind": "INTENT_COLLECT",
+      "message": "规则 trg_payroll 对 employee[e1] 产出 1 个意图（归入下一轮集合）",
+      "strategy": "rounds",
+      "round": 0,
+      "hop": null,
+      "rule_id": "trg_payroll",
+      "position": "employee[e1]",
+      "queue_len": null,
+      "data": {
+        "fire_trace_seq": 8,
+        "intents": [
+          {
+            "table": "department",
+            "pk": "d1",
+            "note": "重算部门 d1 工资总额 = 下属员工 salary 之和 = 116000"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 10,
+      "kind": "RULE_FIRE",
+      "message": "第 0 轮：触发器 trg_payroll《员工调薪/调动 → 重算部门工资总额》命中 employee[e2]：按变更后（删除用前像）的 dept_id 汇总该部门全部员工 salary，回写 department.payroll",
+      "strategy": "rounds",
+      "round": 0,
+      "hop": 0,
+      "rule_id": "trg_payroll",
+      "position": "employee[e2]",
+      "queue_len": null,
+      "data": {
+        "refs": [
+          "employee.dept_id->department.id"
+        ]
+      }
+    },
+    {
+      "seq": 11,
+      "kind": "INTENT_COLLECT",
+      "message": "规则 trg_payroll 对 employee[e2] 产出 1 个意图（归入下一轮集合）",
+      "strategy": "rounds",
+      "round": 0,
+      "hop": null,
+      "rule_id": "trg_payroll",
+      "position": "employee[e2]",
+      "queue_len": null,
+      "data": {
+        "fire_trace_seq": 10,
+        "intents": [
+          {
+            "table": "department",
+            "pk": "d1",
+            "note": "重算部门 d1 工资总额 = 下属员工 salary 之和 = 116000"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 12,
+      "kind": "RULE_FIRE",
+      "message": "第 0 轮：触发器 trg_cost_line《工时变化 → 写计算中间行 calc_line》命中 assignment[a1]：用 assignment.hours × employee.rate 生成/更新 calc_line 中间计算行",
+      "strategy": "rounds",
+      "round": 0,
+      "hop": 0,
+      "rule_id": "trg_cost_line",
+      "position": "assignment[a1]",
+      "queue_len": null,
+      "data": {
+        "refs": [
+          "assignment.employee_id->employee.id",
+          "assignment.project_id->project.id"
+        ]
+      }
+    },
+    {
+      "seq": 13,
+      "kind": "INTENT_COLLECT",
+      "message": "规则 trg_cost_line 对 assignment[a1] 产出 1 个意图（归入下一轮集合）",
+      "strategy": "rounds",
+      "round": 0,
+      "hop": null,
+      "rule_id": "trg_cost_line",
+      "position": "assignment[a1]",
+      "queue_len": null,
+      "data": {
+        "fire_trace_seq": 12,
+        "intents": [
+          {
+            "table": "calc_line",
+            "pk": "cl-a1",
+            "note": "计算中间行：工时 120 × 时薪 28 = 3360"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 14,
+      "kind": "INTENT_DEDUP",
+      "message": "第 1 轮位置 department[d1] 的意图与已归并意图完全相同（规则 trg_payroll 的计算结果一致），去重，不产生第二次写入；级联继续",
+      "strategy": "rounds",
+      "round": 1,
+      "hop": null,
+      "rule_id": "trg_payroll",
+      "position": "department[d1]",
+      "queue_len": null,
+      "data": {
+        "merged_columns": [
+          "payroll"
+        ],
+        "duplicate_rules": [
+          "trg_payroll",
+          "trg_payroll"
+        ]
+      }
+    },
+    {
+      "seq": 15,
+      "kind": "ROUND_BEGIN",
+      "message": "第 1 轮（级联变更集合）：3 个意图按位置归并为 2 个位置变更 （重复意图去重、同位置补丁合并），本轮整体应用后再求值下游——队列继续推进",
+      "strategy": "rounds",
+      "round": 1,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {
+        "positions": [
+          "department[d1]",
+          "calc_line[cl-a1]"
+        ]
+      }
+    },
+    {
+      "seq": 16,
+      "kind": "WRITE_APPLY",
+      "message": "第 1 轮整体应用 UPDATE department[d1] payroll: 100000->116000（step#4，来源规则 trg_payroll，贡献意图 2 个）；重算部门 d1 工资总额 = 下属员工 salary 之和 = 116000；重算部门 d1 工资总额 = 下属员工 salary 之和 = 116000",
+      "strategy": "rounds",
+      "round": 1,
+      "hop": null,
+      "rule_id": "trg_payroll",
+      "position": "department[d1]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 4,
+        "record_seq": 4,
+        "rule_ids": [
+          "trg_payroll",
+          "trg_payroll"
+        ],
+        "contributors": 2
+      }
+    },
+    {
+      "seq": 17,
+      "kind": "WRITE_APPLY",
+      "message": "第 1 轮整体应用 UPDATE calc_line[cl-a1] amount: 2800->3360（step#5，来源规则 trg_cost_line，贡献意图 1 个）；计算中间行：工时 120 × 时薪 28 = 3360",
+      "strategy": "rounds",
+      "round": 1,
+      "hop": null,
+      "rule_id": "trg_cost_line",
+      "position": "calc_line[cl-a1]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 5,
+        "record_seq": 5,
+        "rule_ids": [
+          "trg_cost_line"
+        ],
+        "contributors": 1
+      }
+    },
+    {
+      "seq": 18,
+      "kind": "ROUND_APPLY",
+      "message": "第 1 轮变更集合整体应用完成：['department[d1]', 'calc_line[cl-a1]']；本轮产生 2 个待求值变更",
+      "strategy": "rounds",
+      "round": 1,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {
+        "positions": [
+          "department[d1]",
+          "calc_line[cl-a1]"
+        ],
+        "step_idxs": [
+          4,
+          5
+        ]
+      }
+    },
+    {
+      "seq": 19,
+      "kind": "ROUND_EVAL",
+      "message": "求值第 1 轮的 2 个变更，按注册顺序匹配触发器并收集下一轮意图",
+      "strategy": "rounds",
+      "round": 1,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {
+        "changes": [
+          "department[d1]",
+          "calc_line[cl-a1]"
+        ]
+      }
+    },
+    {
+      "seq": 20,
+      "kind": "RULE_FIRE",
+      "message": "第 1 轮：触发器 trg_alloc《部门工资变化 → 按份额重算全部项目分配（扇出）》命中 department[d1]：对该部门下每个 project 计算 allocation=(budget-payroll)*share_pct/100，一次命中产出多行",
+      "strategy": "rounds",
+      "round": 1,
+      "hop": 1,
+      "rule_id": "trg_alloc",
+      "position": "department[d1]",
+      "queue_len": null,
+      "data": {
+        "refs": [
+          "project.dept_id->department.id"
+        ]
+      }
+    },
+    {
+      "seq": 21,
+      "kind": "INTENT_COLLECT",
+      "message": "规则 trg_alloc 对 department[d1] 产出 2 个意图（归入下一轮集合）",
+      "strategy": "rounds",
+      "round": 1,
+      "hop": null,
+      "rule_id": "trg_alloc",
+      "position": "department[d1]",
+      "queue_len": null,
+      "data": {
+        "fire_trace_seq": 20,
+        "intents": [
+          {
+            "table": "project",
+            "pk": "p1",
+            "note": "项目 p1 分配 = (预算 200000 - 工资 116000) × 60% = 50400"
+          },
+          {
+            "table": "project",
+            "pk": "p2",
+            "note": "项目 p2 分配 = (预算 200000 - 工资 116000) × 40% = 33600"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 22,
+      "kind": "RULE_FIRE",
+      "message": "第 1 轮：触发器 trg_project_spent《计算中间行变化 → 汇总回写项目已耗成本》命中 calc_line[cl-a1]：按 project_id 汇总 calc_line.amount，回写 project.spent",
+      "strategy": "rounds",
+      "round": 1,
+      "hop": 1,
+      "rule_id": "trg_project_spent",
+      "position": "calc_line[cl-a1]",
+      "queue_len": null,
+      "data": {
+        "refs": [
+          "calc_line.project_id->project.id"
+        ]
+      }
+    },
+    {
+      "seq": 23,
+      "kind": "INTENT_COLLECT",
+      "message": "规则 trg_project_spent 对 calc_line[cl-a1] 产出 1 个意图（归入下一轮集合）",
+      "strategy": "rounds",
+      "round": 1,
+      "hop": null,
+      "rule_id": "trg_project_spent",
+      "position": "calc_line[cl-a1]",
+      "queue_len": null,
+      "data": {
+        "fire_trace_seq": 22,
+        "intents": [
+          {
+            "table": "project",
+            "pk": "p1",
+            "note": "项目 p1 已耗成本 = 其 calc_line.amount 之和 = 4310"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 24,
+      "kind": "INTENT_MERGE",
+      "message": "第 2 轮位置 project[p1] 的互补补丁（新增列 ['spent']）合并到同一行一次写入（贡献规则 trg_alloc,trg_project_spent）；级联继续",
+      "strategy": "rounds",
+      "round": 2,
+      "hop": null,
+      "rule_id": "trg_project_spent",
+      "position": "project[p1]",
+      "queue_len": null,
+      "data": {
+        "merged_columns": [
+          "allocation",
+          "spent"
+        ],
+        "merged_rules": [
+          "trg_alloc",
+          "trg_project_spent"
+        ]
+      }
+    },
+    {
+      "seq": 25,
+      "kind": "ROUND_BEGIN",
+      "message": "第 2 轮（级联变更集合）：3 个意图按位置归并为 2 个位置变更 （重复意图去重、同位置补丁合并），本轮整体应用后再求值下游——队列继续推进",
+      "strategy": "rounds",
+      "round": 2,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {
+        "positions": [
+          "project[p1]",
+          "project[p2]"
+        ]
+      }
+    },
+    {
+      "seq": 26,
+      "kind": "WRITE_APPLY",
+      "message": "第 2 轮整体应用 UPDATE project[p1] allocation: 60000->50400, spent: 3750->4310（step#6，来源规则 trg_alloc,trg_project_spent，贡献意图 2 个）；项目 p1 分配 = (预算 200000 - 工资 116000) × 60% = 50400；项目 p1 已耗成本 = 其 calc_line.amount 之和 = 4310",
+      "strategy": "rounds",
+      "round": 2,
+      "hop": null,
+      "rule_id": "trg_alloc",
+      "position": "project[p1]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 6,
+        "record_seq": 6,
+        "rule_ids": [
+          "trg_alloc",
+          "trg_project_spent"
+        ],
+        "contributors": 2
+      }
+    },
+    {
+      "seq": 27,
+      "kind": "WRITE_APPLY",
+      "message": "第 2 轮整体应用 UPDATE project[p2] allocation: 40000->33600（step#7，来源规则 trg_alloc，贡献意图 1 个）；项目 p2 分配 = (预算 200000 - 工资 116000) × 40% = 33600",
+      "strategy": "rounds",
+      "round": 2,
+      "hop": null,
+      "rule_id": "trg_alloc",
+      "position": "project[p2]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 7,
+        "record_seq": 7,
+        "rule_ids": [
+          "trg_alloc"
+        ],
+        "contributors": 1
+      }
+    },
+    {
+      "seq": 28,
+      "kind": "ROUND_APPLY",
+      "message": "第 2 轮变更集合整体应用完成：['project[p1]', 'project[p2]']；本轮产生 2 个待求值变更",
+      "strategy": "rounds",
+      "round": 2,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {
+        "positions": [
+          "project[p1]",
+          "project[p2]"
+        ],
+        "step_idxs": [
+          6,
+          7
+        ]
+      }
+    },
+    {
+      "seq": 29,
+      "kind": "ROUND_EVAL",
+      "message": "求值第 2 轮的 2 个变更，按注册顺序匹配触发器并收集下一轮意图",
+      "strategy": "rounds",
+      "round": 2,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {
+        "changes": [
+          "project[p1]",
+          "project[p2]"
+        ]
+      }
+    },
+    {
+      "seq": 30,
+      "kind": "STOP_DRAINED",
+      "message": "第 2 轮求值后下一轮变更集合为空：没有任何派生写入，分轮执行到达不动点，正常停止",
+      "strategy": "rounds",
+      "round": 2,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {}
+    }
+  ],
+  "steps": [
+    {
+      "idx": 1,
+      "trace_seq": 3,
+      "round": 0,
+      "hop": 0,
+      "origin_kind": "user",
+      "rule_id": null,
+      "cause_idx": null,
+      "table": "employee",
+      "pk": "e1",
+      "position": "employee[e1]",
+      "changed_columns": [
+        "salary"
+      ],
+      "before": {
+        "id": "e1",
+        "name": "Alice Chen",
+        "dept_id": "d1",
+        "salary": 60000,
+        "rate": 28
+      },
+      "after": {
+        "id": "e1",
+        "name": "Alice Chen",
+        "dept_id": "d1",
+        "salary": 72000,
+        "rate": 28
+      },
+      "note": "批量调薪①：Alice(e1) salary 60000→72000（+12000）"
+    },
+    {
+      "idx": 2,
+      "trace_seq": 4,
+      "round": 0,
+      "hop": 0,
+      "origin_kind": "user",
+      "rule_id": null,
+      "cause_idx": null,
+      "table": "employee",
+      "pk": "e2",
+      "position": "employee[e2]",
+      "changed_columns": [
+        "salary"
+      ],
+      "before": {
+        "id": "e2",
+        "name": "Bob Li",
+        "dept_id": "d1",
+        "salary": 40000,
+        "rate": 19
+      },
+      "after": {
+        "id": "e2",
+        "name": "Bob Li",
+        "dept_id": "d1",
+        "salary": 44000,
+        "rate": 19
+      },
+      "note": "批量调薪②：Bob(e2) salary 40000→44000（+4000）"
+    },
+    {
+      "idx": 3,
+      "trace_seq": 5,
+      "round": 0,
+      "hop": 0,
+      "origin_kind": "user",
+      "rule_id": null,
+      "cause_idx": null,
+      "table": "assignment",
+      "pk": "a1",
+      "position": "assignment[a1]",
+      "changed_columns": [
+        "hours"
+      ],
+      "before": {
+        "id": "a1",
+        "project_id": "p1",
+        "employee_id": "e1",
+        "hours": 100
+      },
+      "after": {
+        "id": "a1",
+        "project_id": "p1",
+        "employee_id": "e1",
+        "hours": 120
+      },
+      "note": "工时调整：assignment[a1].hours 100→120（触发成本中间行链路）"
+    },
+    {
+      "idx": 4,
+      "trace_seq": 16,
+      "round": 1,
+      "hop": 1,
+      "origin_kind": "trigger",
+      "rule_id": "trg_payroll",
+      "cause_idx": 1,
+      "table": "department",
+      "pk": "d1",
+      "position": "department[d1]",
+      "changed_columns": [
+        "payroll"
+      ],
+      "before": {
+        "id": "d1",
+        "name": "Engineering",
+        "budget": 200000,
+        "payroll": 100000
+      },
+      "after": {
+        "id": "d1",
+        "name": "Engineering",
+        "budget": 200000,
+        "payroll": 116000
+      },
+      "note": "重算部门 d1 工资总额 = 下属员工 salary 之和 = 116000；重算部门 d1 工资总额 = 下属员工 salary 之和 = 116000"
+    },
+    {
+      "idx": 5,
+      "trace_seq": 17,
+      "round": 1,
+      "hop": 1,
+      "origin_kind": "trigger",
+      "rule_id": "trg_cost_line",
+      "cause_idx": 3,
+      "table": "calc_line",
+      "pk": "cl-a1",
+      "position": "calc_line[cl-a1]",
+      "changed_columns": [
+        "amount"
+      ],
+      "before": {
+        "id": "cl-a1",
+        "assignment_id": "a1",
+        "project_id": "p1",
+        "amount": 2800
+      },
+      "after": {
+        "id": "cl-a1",
+        "assignment_id": "a1",
+        "project_id": "p1",
+        "amount": 3360
+      },
+      "note": "计算中间行：工时 120 × 时薪 28 = 3360"
+    },
+    {
+      "idx": 6,
+      "trace_seq": 26,
+      "round": 2,
+      "hop": 2,
+      "origin_kind": "trigger",
+      "rule_id": "trg_alloc",
+      "cause_idx": 4,
+      "table": "project",
+      "pk": "p1",
+      "position": "project[p1]",
+      "changed_columns": [
+        "allocation",
+        "spent"
+      ],
+      "before": {
+        "id": "p1",
+        "name": "Platform",
+        "dept_id": "d1",
+        "share_pct": 60,
+        "allocation": 60000,
+        "spent": 3750
+      },
+      "after": {
+        "id": "p1",
+        "name": "Platform",
+        "dept_id": "d1",
+        "share_pct": 60,
+        "allocation": 50400,
+        "spent": 4310
+      },
+      "note": "项目 p1 分配 = (预算 200000 - 工资 116000) × 60% = 50400；项目 p1 已耗成本 = 其 calc_line.amount 之和 = 4310"
+    },
+    {
+      "idx": 7,
+      "trace_seq": 27,
+      "round": 2,
+      "hop": 2,
+      "origin_kind": "trigger",
+      "rule_id": "trg_alloc",
+      "cause_idx": 4,
+      "table": "project",
+      "pk": "p2",
+      "position": "project[p2]",
+      "changed_columns": [
+        "allocation"
+      ],
+      "before": {
+        "id": "p2",
+        "name": "Tools",
+        "dept_id": "d1",
+        "share_pct": 40,
+        "allocation": 40000,
+        "spent": 1520
+      },
+      "after": {
+        "id": "p2",
+        "name": "Tools",
+        "dept_id": "d1",
+        "share_pct": 40,
+        "allocation": 33600,
+        "spent": 1520
+      },
+      "note": "项目 p2 分配 = (预算 200000 - 工资 116000) × 40% = 33600"
+    }
+  ],
+  "rounds": [
+    {
+      "round": 0,
+      "kind": "seed",
+      "positions": [
+        "employee[e1]",
+        "employee[e2]",
+        "assignment[a1]"
+      ],
+      "step_idxs": [
+        1,
+        2,
+        3
+      ],
+      "notes": [
+        "用户直接修改的初始变更集合"
+      ]
+    },
+    {
+      "round": 1,
+      "kind": "cascade",
+      "positions": [
+        "department[d1]",
+        "calc_line[cl-a1]"
+      ],
+      "step_idxs": [
+        4,
+        5
+      ],
+      "notes": [
+        "重算部门 d1 工资总额 = 下属员工 salary 之和 = 116000；重算部门 d1 工资总额 = 下属员工 salary 之和 = 116000",
+        "计算中间行：工时 120 × 时薪 28 = 3360"
+      ]
+    },
+    {
+      "round": 2,
+      "kind": "cascade",
+      "positions": [
+        "project[p1]",
+        "project[p2]"
+      ],
+      "step_idxs": [
+        6,
+        7
+      ],
+      "notes": [
+        "项目 p1 分配 = (预算 200000 - 工资 116000) × 60% = 50400；项目 p1 已耗成本 = 其 calc_line.amount 之和 = 4310",
+        "项目 p2 分配 = (预算 200000 - 工资 116000) × 40% = 33600"
+      ]
+    }
+  ]
+}

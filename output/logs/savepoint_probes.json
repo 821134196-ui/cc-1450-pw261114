@@ -1,0 +1,71 @@
+{
+  "reader_while_cascade_active": {
+    "department[d1].payroll": 100000,
+    "calc_line[cl-a1].amount": 2800,
+    "project[p1].allocation": 60000
+  },
+  "writer_after_savepoint_rollback": {
+    "department[d1].payroll": null
+  },
+  "reader_while_continue_active": {
+    "department[d2].budget": 80000,
+    "project[p3].allocation": 30000
+  },
+  "reader_after_commit": {
+    "department[d2].budget": 90000,
+    "project[p3].allocation": 40000,
+    "department[d1].payroll": 100000,
+    "calc_line[cl-a1].amount": 2800
+  },
+  "undone_records": [
+    {
+      "seq": 1,
+      "position": "employee[e1]",
+      "op": "update",
+      "origin": "user",
+      "change": "salary: 60000->72000"
+    },
+    {
+      "seq": 2,
+      "position": "employee[e2]",
+      "op": "update",
+      "origin": "user",
+      "change": "salary: 40000->44000"
+    },
+    {
+      "seq": 3,
+      "position": "assignment[a1]",
+      "op": "update",
+      "origin": "user",
+      "change": "hours: 100->120"
+    },
+    {
+      "seq": 4,
+      "position": "department[d1]",
+      "op": "update",
+      "origin": "trigger:trg_payroll<-step1",
+      "change": "payroll: 100000->116000"
+    },
+    {
+      "seq": 5,
+      "position": "calc_line[cl-a1]",
+      "op": "update",
+      "origin": "trigger:trg_cost_line<-step3",
+      "change": "amount: 2800->3360"
+    },
+    {
+      "seq": 6,
+      "position": "project[p1]",
+      "op": "update",
+      "origin": "trigger:trg_alloc<-step4",
+      "change": "allocation: 60000->50400, spent: 3750->4310"
+    },
+    {
+      "seq": 7,
+      "position": "project[p2]",
+      "op": "update",
+      "origin": "trigger:trg_alloc<-step4",
+      "change": "allocation: 40000->33600"
+    }
+  ]
+}

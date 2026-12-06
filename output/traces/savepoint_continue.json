@@ -1,0 +1,299 @@
+{
+  "scenario": "normal-savepoint-continue",
+  "strategy": "rounds",
+  "stop_reason": "drained",
+  "stop_reason_label": "级联排空（无更多变更，到达不动点）",
+  "stop_detail": "第 1 轮之后无新变更集合，级联排空",
+  "cycle": null,
+  "events": [
+    {
+      "seq": 1,
+      "kind": "RUN_START",
+      "message": "分轮执行开始：1 条种子写入构成第 0 轮变更集合；每轮先整体应用集合，再统一求值触发器，收集并去重出下一轮集合",
+      "strategy": "rounds",
+      "round": null,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {
+        "seed_count": 1,
+        "cycle_policy": "break"
+      }
+    },
+    {
+      "seq": 2,
+      "kind": "ROUND_BEGIN",
+      "message": "第 0 轮（用户种子变更集合，1 个位置）：批次内写入先全部落库，触发器在整轮应用之后才求值，因此规则读到的是整批完成后的一致状态",
+      "strategy": "rounds",
+      "round": 0,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {
+        "seed_positions": [
+          "department[d2]"
+        ]
+      }
+    },
+    {
+      "seq": 3,
+      "kind": "SEED_APPLY",
+      "message": "第 0 轮应用种子（step#1）：UPDATE department[d2] budget: 80000->90000；保存点撤销后的新操作：d2.budget 80000→90000",
+      "strategy": "rounds",
+      "round": 0,
+      "hop": 0,
+      "rule_id": null,
+      "position": "department[d2]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 1
+      }
+    },
+    {
+      "seq": 4,
+      "kind": "ROUND_APPLY",
+      "message": "第 0 轮变更集合应用完毕：['department[d2]']",
+      "strategy": "rounds",
+      "round": 0,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {
+        "positions": [
+          "department[d2]"
+        ],
+        "step_idxs": [
+          1
+        ]
+      }
+    },
+    {
+      "seq": 5,
+      "kind": "ROUND_EVAL",
+      "message": "求值第 0 轮的 1 个变更，按注册顺序匹配触发器并收集下一轮意图",
+      "strategy": "rounds",
+      "round": 0,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {
+        "changes": [
+          "department[d2]"
+        ]
+      }
+    },
+    {
+      "seq": 6,
+      "kind": "RULE_FIRE",
+      "message": "第 0 轮：触发器 trg_alloc《部门工资变化 → 按份额重算全部项目分配（扇出）》命中 department[d2]：对该部门下每个 project 计算 allocation=(budget-payroll)*share_pct/100，一次命中产出多行",
+      "strategy": "rounds",
+      "round": 0,
+      "hop": 0,
+      "rule_id": "trg_alloc",
+      "position": "department[d2]",
+      "queue_len": null,
+      "data": {
+        "refs": [
+          "project.dept_id->department.id"
+        ]
+      }
+    },
+    {
+      "seq": 7,
+      "kind": "INTENT_COLLECT",
+      "message": "规则 trg_alloc 对 department[d2] 产出 1 个意图（归入下一轮集合）",
+      "strategy": "rounds",
+      "round": 0,
+      "hop": null,
+      "rule_id": "trg_alloc",
+      "position": "department[d2]",
+      "queue_len": null,
+      "data": {
+        "fire_trace_seq": 6,
+        "intents": [
+          {
+            "table": "project",
+            "pk": "p3",
+            "note": "项目 p3 分配 = (预算 90000 - 工资 50000) × 100% = 40000"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 8,
+      "kind": "ROUND_BEGIN",
+      "message": "第 1 轮（级联变更集合）：1 个意图按位置归并为 1 个位置变更 （重复意图去重、同位置补丁合并），本轮整体应用后再求值下游——队列继续推进",
+      "strategy": "rounds",
+      "round": 1,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {
+        "positions": [
+          "project[p3]"
+        ]
+      }
+    },
+    {
+      "seq": 9,
+      "kind": "WRITE_APPLY",
+      "message": "第 1 轮整体应用 UPDATE project[p3] allocation: 30000->40000（step#2，来源规则 trg_alloc，贡献意图 1 个）；项目 p3 分配 = (预算 90000 - 工资 50000) × 100% = 40000",
+      "strategy": "rounds",
+      "round": 1,
+      "hop": null,
+      "rule_id": "trg_alloc",
+      "position": "project[p3]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 2,
+        "record_seq": 9,
+        "rule_ids": [
+          "trg_alloc"
+        ],
+        "contributors": 1
+      }
+    },
+    {
+      "seq": 10,
+      "kind": "ROUND_APPLY",
+      "message": "第 1 轮变更集合整体应用完成：['project[p3]']；本轮产生 1 个待求值变更",
+      "strategy": "rounds",
+      "round": 1,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {
+        "positions": [
+          "project[p3]"
+        ],
+        "step_idxs": [
+          2
+        ]
+      }
+    },
+    {
+      "seq": 11,
+      "kind": "ROUND_EVAL",
+      "message": "求值第 1 轮的 1 个变更，按注册顺序匹配触发器并收集下一轮意图",
+      "strategy": "rounds",
+      "round": 1,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {
+        "changes": [
+          "project[p3]"
+        ]
+      }
+    },
+    {
+      "seq": 12,
+      "kind": "STOP_DRAINED",
+      "message": "第 1 轮求值后下一轮变更集合为空：没有任何派生写入，分轮执行到达不动点，正常停止",
+      "strategy": "rounds",
+      "round": 1,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {}
+    }
+  ],
+  "steps": [
+    {
+      "idx": 1,
+      "trace_seq": 3,
+      "round": 0,
+      "hop": 0,
+      "origin_kind": "user",
+      "rule_id": null,
+      "cause_idx": null,
+      "table": "department",
+      "pk": "d2",
+      "position": "department[d2]",
+      "changed_columns": [
+        "budget"
+      ],
+      "before": {
+        "id": "d2",
+        "name": "Sales",
+        "budget": 80000,
+        "payroll": 50000
+      },
+      "after": {
+        "id": "d2",
+        "name": "Sales",
+        "budget": 90000,
+        "payroll": 50000
+      },
+      "note": "保存点撤销后的新操作：d2.budget 80000→90000"
+    },
+    {
+      "idx": 2,
+      "trace_seq": 9,
+      "round": 1,
+      "hop": 1,
+      "origin_kind": "trigger",
+      "rule_id": "trg_alloc",
+      "cause_idx": 1,
+      "table": "project",
+      "pk": "p3",
+      "position": "project[p3]",
+      "changed_columns": [
+        "allocation"
+      ],
+      "before": {
+        "id": "p3",
+        "name": "Campaign",
+        "dept_id": "d2",
+        "share_pct": 100,
+        "allocation": 30000,
+        "spent": 960
+      },
+      "after": {
+        "id": "p3",
+        "name": "Campaign",
+        "dept_id": "d2",
+        "share_pct": 100,
+        "allocation": 40000,
+        "spent": 960
+      },
+      "note": "项目 p3 分配 = (预算 90000 - 工资 50000) × 100% = 40000"
+    }
+  ],
+  "rounds": [
+    {
+      "round": 0,
+      "kind": "seed",
+      "positions": [
+        "department[d2]"
+      ],
+      "step_idxs": [
+        1
+      ],
+      "notes": [
+        "用户直接修改的初始变更集合"
+      ]
+    },
+    {
+      "round": 1,
+      "kind": "cascade",
+      "positions": [
+        "project[p3]"
+      ],
+      "step_idxs": [
+        2
+      ],
+      "notes": [
+        "项目 p3 分配 = (预算 90000 - 工资 50000) × 100% = 40000"
+      ]
+    }
+  ]
+}

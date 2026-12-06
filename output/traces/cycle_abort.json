@@ -1,0 +1,361 @@
+{
+  "scenario": "cycle-abort",
+  "strategy": "pointwise",
+  "stop_reason": "cycle_abort",
+  "stop_reason_label": "检测到引用环，按 abort 策略中止整个事务",
+  "stop_detail": "检测到引用环（signal_a[a1] --[trg_a_to_b]--> signal_b[b1] --[trg_b_to_a]--> signal_a[a1]），策略 abort → 整体中止",
+  "cycle": {
+    "repeated_edge": {
+      "rule": "trg_a_to_b",
+      "rule_title": "A.value 变化 → 联动 B.value = A.value+1",
+      "position": "signal_a[a1]"
+    },
+    "loop": [
+      {
+        "rule": "trg_a_to_b",
+        "from": "signal_a[a1]",
+        "to": "signal_b[b1]"
+      },
+      {
+        "rule": "trg_b_to_a",
+        "from": "signal_b[b1]",
+        "to": "signal_a[a1]"
+      }
+    ],
+    "loop_text": "signal_a[a1] --[trg_a_to_b]--> signal_b[b1] --[trg_b_to_a]--> signal_a[a1]"
+  },
+  "events": [
+    {
+      "seq": 1,
+      "kind": "RUN_START",
+      "message": "逐次执行开始：1 条种子写入按顺序逐条执行；每条写入立即应用到事务视图，其派生变更进入 FIFO 队列并排空后才执行下一条种子",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": null,
+      "rule_id": null,
+      "position": null,
+      "queue_len": null,
+      "data": {
+        "seed_count": 1,
+        "cycle_policy": "abort"
+      }
+    },
+    {
+      "seq": 2,
+      "kind": "SEED_APPLY",
+      "message": "种子 #1 应用：UPDATE signal_a[a1] value: 0->10（step#1，用户直写立即对本连接可见）；意图：外部触发：signal_a[a1].value 0→10（给环一个初值）",
+      "strategy": "pointwise",
+      "round": 0,
+      "hop": 0,
+      "rule_id": null,
+      "position": "signal_a[a1]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 1,
+        "record_seq": 1
+      }
+    },
+    {
+      "seq": 3,
+      "kind": "QUEUE_DEQUEUE",
+      "message": "出队 signal_a[a1]（update，变更列 [value]，因果跳数 h0）；队列剩余 0，开始匹配触发器",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 0,
+      "rule_id": null,
+      "position": "signal_a[a1]",
+      "queue_len": 0,
+      "data": {
+        "step_idx": 1
+      }
+    },
+    {
+      "seq": 4,
+      "kind": "RULE_FIRE",
+      "message": "触发器 trg_a_to_b《A.value 变化 → 联动 B.value = A.value+1》命中 signal_a[a1]：沿有限引用 signal_b.a_id→signal_a.id 找到对应 B 行并更新",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 0,
+      "rule_id": "trg_a_to_b",
+      "position": "signal_a[a1]",
+      "queue_len": null,
+      "data": {
+        "refs": [
+          "signal_b.a_id->signal_a.id"
+        ],
+        "changed_columns": [
+          "value"
+        ]
+      }
+    },
+    {
+      "seq": 5,
+      "kind": "INTENT_COLLECT",
+      "message": "规则 trg_a_to_b 产出 1 个写入意图，将逐条立即应用并入队",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 0,
+      "rule_id": "trg_a_to_b",
+      "position": "signal_a[a1]",
+      "queue_len": null,
+      "data": {
+        "intents": [
+          {
+            "table": "signal_b",
+            "pk": "b1",
+            "note": "引用 signal_b.a_id→signal_a.id：B[b1].value = A[a1].value(10)+1 = 11"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 6,
+      "kind": "WRITE_APPLY",
+      "message": "连带写入应用（step#2）：UPDATE signal_b[b1] value: 0->11；来源 trg_a_to_b <- step#1；引用 signal_b.a_id→signal_a.id：B[b1].value = A[a1].value(10)+1 = 11",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": "trg_a_to_b",
+      "position": "signal_b[b1]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 2,
+        "record_seq": 2,
+        "rule_id": "trg_a_to_b",
+        "cause_step": 1
+      }
+    },
+    {
+      "seq": 7,
+      "kind": "QUEUE_ENQUEUE",
+      "message": "变更 signal_b[b1] 已进入触发队列（FIFO 队尾），等待匹配其下游触发器——继续",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": "trg_a_to_b",
+      "position": "signal_b[b1]",
+      "queue_len": 1,
+      "data": {
+        "step_idx": 2
+      }
+    },
+    {
+      "seq": 8,
+      "kind": "QUEUE_DEQUEUE",
+      "message": "出队 signal_b[b1]（update，变更列 [value]，因果跳数 h1）；队列剩余 0，开始匹配触发器",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": null,
+      "position": "signal_b[b1]",
+      "queue_len": 0,
+      "data": {
+        "step_idx": 2
+      }
+    },
+    {
+      "seq": 9,
+      "kind": "RULE_FIRE",
+      "message": "触发器 trg_b_to_a《B.value 变化 → 写回 A.value = B.value+1（形成环）》命中 signal_b[b1]：沿引用反向找到源 A 行并写回，与 trg_a_to_b 构成 A→B→A 引用环",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": "trg_b_to_a",
+      "position": "signal_b[b1]",
+      "queue_len": null,
+      "data": {
+        "refs": [
+          "signal_a.id<-signal_b.a_id"
+        ],
+        "changed_columns": [
+          "value"
+        ]
+      }
+    },
+    {
+      "seq": 10,
+      "kind": "INTENT_COLLECT",
+      "message": "规则 trg_b_to_a 产出 1 个写入意图，将逐条立即应用并入队",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 1,
+      "rule_id": "trg_b_to_a",
+      "position": "signal_b[b1]",
+      "queue_len": null,
+      "data": {
+        "intents": [
+          {
+            "table": "signal_a",
+            "pk": "a1",
+            "note": "写回源表：A[a1].value = B[b1].value(11)+1 = 12（环的回程边）"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 11,
+      "kind": "WRITE_APPLY",
+      "message": "连带写入应用（step#3）：UPDATE signal_a[a1] value: 10->12；来源 trg_b_to_a <- step#2；写回源表：A[a1].value = B[b1].value(11)+1 = 12（环的回程边）",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": "trg_b_to_a",
+      "position": "signal_a[a1]",
+      "queue_len": null,
+      "data": {
+        "step_idx": 3,
+        "record_seq": 3,
+        "rule_id": "trg_b_to_a",
+        "cause_step": 2
+      }
+    },
+    {
+      "seq": 12,
+      "kind": "QUEUE_ENQUEUE",
+      "message": "变更 signal_a[a1] 已进入触发队列（FIFO 队尾），等待匹配其下游触发器——继续",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": "trg_b_to_a",
+      "position": "signal_a[a1]",
+      "queue_len": 1,
+      "data": {
+        "step_idx": 3
+      }
+    },
+    {
+      "seq": 13,
+      "kind": "QUEUE_DEQUEUE",
+      "message": "出队 signal_a[a1]（update，变更列 [value]，因果跳数 h2）；队列剩余 0，开始匹配触发器",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": null,
+      "position": "signal_a[a1]",
+      "queue_len": 0,
+      "data": {
+        "step_idx": 3
+      }
+    },
+    {
+      "seq": 14,
+      "kind": "CYCLE_DETECTED",
+      "message": "引用环闭合：准备再次触发 trg_a_to_b@signal_a[a1]，但该边已在本因果链中走过；环路径 = signal_a[a1] --[trg_a_to_b]--> signal_b[b1] --[trg_b_to_a]--> signal_a[a1]",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": "trg_a_to_b",
+      "position": "signal_a[a1]",
+      "queue_len": 0,
+      "data": {
+        "repeated_edge": {
+          "rule": "trg_a_to_b",
+          "rule_title": "A.value 变化 → 联动 B.value = A.value+1",
+          "position": "signal_a[a1]"
+        },
+        "loop": [
+          {
+            "rule": "trg_a_to_b",
+            "from": "signal_a[a1]",
+            "to": "signal_b[b1]"
+          },
+          {
+            "rule": "trg_b_to_a",
+            "from": "signal_b[b1]",
+            "to": "signal_a[a1]"
+          }
+        ],
+        "loop_text": "signal_a[a1] --[trg_a_to_b]--> signal_b[b1] --[trg_b_to_a]--> signal_a[a1]"
+      }
+    },
+    {
+      "seq": 15,
+      "kind": "ABORT",
+      "message": "环策略为 abort：抛出 CascadeCycleError，触发队列停止调度，本次事务整体中止；已追踪的 3 条写入（含连带写入）将随事务回滚全部丢弃",
+      "strategy": "pointwise",
+      "round": null,
+      "hop": 2,
+      "rule_id": "trg_a_to_b",
+      "position": "signal_a[a1]",
+      "queue_len": 0,
+      "data": {}
+    }
+  ],
+  "steps": [
+    {
+      "idx": 1,
+      "trace_seq": 2,
+      "round": 0,
+      "hop": 0,
+      "origin_kind": "user",
+      "rule_id": null,
+      "cause_idx": null,
+      "table": "signal_a",
+      "pk": "a1",
+      "position": "signal_a[a1]",
+      "changed_columns": [
+        "value"
+      ],
+      "before": {
+        "id": "a1",
+        "value": 0
+      },
+      "after": {
+        "id": "a1",
+        "value": 10
+      },
+      "note": "外部触发：signal_a[a1].value 0→10（给环一个初值）"
+    },
+    {
+      "idx": 2,
+      "trace_seq": 6,
+      "round": null,
+      "hop": 1,
+      "origin_kind": "trigger",
+      "rule_id": "trg_a_to_b",
+      "cause_idx": 1,
+      "table": "signal_b",
+      "pk": "b1",
+      "position": "signal_b[b1]",
+      "changed_columns": [
+        "value"
+      ],
+      "before": {
+        "id": "b1",
+        "a_id": "a1",
+        "value": 0
+      },
+      "after": {
+        "id": "b1",
+        "a_id": "a1",
+        "value": 11
+      },
+      "note": "引用 signal_b.a_id→signal_a.id：B[b1].value = A[a1].value(10)+1 = 11"
+    },
+    {
+      "idx": 3,
+      "trace_seq": 11,
+      "round": null,
+      "hop": 2,
+      "origin_kind": "trigger",
+      "rule_id": "trg_b_to_a",
+      "cause_idx": 2,
+      "table": "signal_a",
+      "pk": "a1",
+      "position": "signal_a[a1]",
+      "changed_columns": [
+        "value"
+      ],
+      "before": {
+        "id": "a1",
+        "value": 10
+      },
+      "after": {
+        "id": "a1",
+        "value": 12
+      },
+      "note": "写回源表：A[a1].value = B[b1].value(11)+1 = 12（环的回程边）"
+    }
+  ],
+  "rounds": []
+}

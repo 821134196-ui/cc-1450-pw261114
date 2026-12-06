@@ -1,0 +1,147 @@
+{
+  "acts": [
+    {
+      "act": "A_normal_cascade_then_statement_failure",
+      "baseline": {
+        "department[d1].payroll": 100000,
+        "employee[e1].salary": 60000,
+        "calc_line[cl-a1].amount": 2800,
+        "project[p1].spent": 3750,
+        "project[p1].allocation": 60000
+      },
+      "writer_view_while_active": {
+        "department[d1].payroll": 116000,
+        "calc_line[cl-a1].amount": 3360,
+        "project[p1].spent": 4310,
+        "project[p1].allocation": 50400
+      },
+      "reader_view_while_writer_txn_active": {
+        "department[d1].payroll": 100000,
+        "calc_line[cl-a1].amount": 2800,
+        "project[p1].spent": 3750,
+        "project[p1].allocation": 60000
+      },
+      "induced_failure": {
+        "type": "KeyError",
+        "message": "\"更新失败：表 project 中不存在主键 'p999-missing'（请使用 insert）\""
+      },
+      "reader_view_after_rollback": {
+        "department[d1].payroll": 100000,
+        "calc_line[cl-a1].amount": 2800,
+        "project[p1].spent": 3750,
+        "project[p1].allocation": 60000
+      },
+      "writer_view_after_rollback": {
+        "department[d1].payroll": 100000,
+        "calc_line[cl-a1].amount": 2800
+      },
+      "result": "PASS：级联中间行（含 calc_line 计算中间行）在事务期间对其他连接不可见，失败回滚后全部消失"
+    },
+    {
+      "act": "B_cycle_abort",
+      "abort": {
+        "type": "CascadeCycleError",
+        "message": "引用环导致级联无法收敛：signal_a[a1] --[trg_a_to_b]--> signal_b[b1] --[trg_b_to_a]--> signal_a[a1]",
+        "loop_text": "signal_a[a1] --[trg_a_to_b]--> signal_b[b1] --[trg_b_to_a]--> signal_a[a1]"
+      },
+      "steps_before_abort": [
+        {
+          "idx": 1,
+          "trace_seq": 2,
+          "round": 0,
+          "hop": 0,
+          "origin_kind": "user",
+          "rule_id": null,
+          "cause_idx": null,
+          "table": "signal_a",
+          "pk": "a1",
+          "position": "signal_a[a1]",
+          "changed_columns": [
+            "value"
+          ],
+          "before": {
+            "id": "a1",
+            "value": 0
+          },
+          "after": {
+            "id": "a1",
+            "value": 10
+          },
+          "note": "外部触发：signal_a[a1].value 0→10（给环一个初值）"
+        },
+        {
+          "idx": 2,
+          "trace_seq": 6,
+          "round": null,
+          "hop": 1,
+          "origin_kind": "trigger",
+          "rule_id": "trg_a_to_b",
+          "cause_idx": 1,
+          "table": "signal_b",
+          "pk": "b1",
+          "position": "signal_b[b1]",
+          "changed_columns": [
+            "value"
+          ],
+          "before": {
+            "id": "b1",
+            "a_id": "a1",
+            "value": 0
+          },
+          "after": {
+            "id": "b1",
+            "a_id": "a1",
+            "value": 11
+          },
+          "note": "引用 signal_b.a_id→signal_a.id：B[b1].value = A[a1].value(10)+1 = 11"
+        },
+        {
+          "idx": 3,
+          "trace_seq": 11,
+          "round": null,
+          "hop": 2,
+          "origin_kind": "trigger",
+          "rule_id": "trg_b_to_a",
+          "cause_idx": 2,
+          "table": "signal_a",
+          "pk": "a1",
+          "position": "signal_a[a1]",
+          "changed_columns": [
+            "value"
+          ],
+          "before": {
+            "id": "a1",
+            "value": 10
+          },
+          "after": {
+            "id": "a1",
+            "value": 12
+          },
+          "note": "写回源表：A[a1].value = B[b1].value(11)+1 = 12（环的回程边）"
+        }
+      ],
+      "writer_view_when_abort_raised": {
+        "signal_a[a1].value": 12,
+        "signal_b[b1].value": 11
+      },
+      "reader_view_when_writer_txn_still_open": {
+        "signal_a[a1].value": 0,
+        "signal_b[b1].value": 0
+      },
+      "reader_view_after_rollback": {
+        "signal_a[a1].value": 0,
+        "signal_b[b1].value": 0
+      },
+      "result": "PASS：环上中间修改仅存在于 writer 私有 overlay，abort 回滚后其他连接与 writer 均只见基线"
+    },
+    {
+      "act": "C_commit_visibility_control",
+      "reader_view_after_commit": {
+        "employee[e3].salary": 51000,
+        "department[d2].payroll": 51000,
+        "project[p3].allocation": 29000
+      },
+      "result": "PASS：同一连接提交后，另一连接立即读到级联新值，隔离边界 = 事务提交"
+    }
+  ]
+}
